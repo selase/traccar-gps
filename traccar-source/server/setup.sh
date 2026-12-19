@@ -3,7 +3,7 @@
 #   sudo ./setup.sh             first time, and to update to the latest code (keeps all data)
 #   sudo ./setup.sh rollback    go back to the build that ran before the last update
 #
-# Same server as deploy/traccar (Postgres, Caddy, HTTPS, the access gate). The difference: Traccar is built here from
+# Same server as traccar/ (Postgres, Caddy, HTTPS, the access gate). The difference: Traccar is built here from
 # github.com/traccar/traccar and traccar-web (TRACCAR_REF in .env) instead of pulling the published image.
 # Use one of the two kits per server: they open the same ports.
 set -euo pipefail

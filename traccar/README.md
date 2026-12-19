@@ -7,11 +7,10 @@ Trackers and phones send their positions here. Traccar passes each one on to the
 
 1. Rent a small Linux server (Ubuntu, 1 CPU, 2 GB memory) and note its IP address.
 2. At your domain provider, point a name such as `gps.yourschool.com` at that IP (an A record).
-3. Copy this folder to the server and run the setup:
+3. Clone this repo onto the server and run the setup (full guide: [the main README](../README.md)):
    ```bash
-   scp -r deploy/traccar root@SERVER_IP:/opt/traccar
-   ssh root@SERVER_IP
-   cd /opt/traccar && ./setup.sh
+   sudo git clone https://github.com/selase/traccar-gps.git /opt/traccar-gps
+   cd /opt/traccar-gps/traccar && sudo ./setup.sh
    ```
    It asks for two addresses, creates the passwords, and starts everything with HTTPS.
 4. Do the three steps it prints at the end.
@@ -20,7 +19,7 @@ If your provider has its own firewall panel, open ports 80, 443, 5013, 5023, 502
 
 ## Everyday commands
 
-| To | Run in `/opt/traccar` |
+| To | Run in `/opt/traccar-gps/traccar` |
 | --- | --- |
 | See if it is running | `docker compose ps` |
 | Read Traccar's log | `docker compose logs -f traccar` |

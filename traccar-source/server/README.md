@@ -1,6 +1,6 @@
 # GPS server built from Traccar's source
 
-The same GPS server as [`deploy/traccar`](../../traccar/README.md): Traccar, Postgres, Caddy, HTTPS, `/track` for phones, and the access gate.
+The same GPS server as [`traccar/`](../../traccar/README.md): Traccar, Postgres, Caddy, HTTPS, `/track` for phones, and the access gate.
 The difference: **Traccar is built on the server from its latest source code** instead of pulling the published Docker image.
 
 Use one kit per server. Both open the same ports.
@@ -9,18 +9,17 @@ Use one kit per server. Both open the same ports.
 
 1. Rent a Linux server (Ubuntu, 2 CPU, **4 GB** memory recommended; with 2 GB the script adds swap and the build is slower).
 2. Point a name such as `gps.yourschool.com` at its IP address (DNS A record).
-3. In the provider's firewall, open `80, 443, 5013, 5023, 5027, 5093` (see [the port table](../../tracking-laravel-cloud.md)).
-4. Copy this folder and run it:
+3. In the provider's firewall, open `80, 443, 5013, 5023, 5027, 5093` (see [the port table](../../README.md#1-firewall)).
+4. Clone this repo onto the server and run it:
    ```bash
-   scp -r deploy/traccar-source/server root@SERVER_IP:/opt/traccar-source
-   ssh root@SERVER_IP
-   cd /opt/traccar-source && ./setup.sh
+   sudo git clone https://github.com/selase/traccar-gps.git /opt/traccar-gps
+   cd /opt/traccar-gps/traccar-source/server && sudo ./setup.sh
    ```
 5. Do the steps it prints at the end (settings for Laravel Cloud, your address, the admin account).
 
 ## Update and undo
 
-| To | Run in `/opt/traccar-source` |
+| To | Run in `/opt/traccar-gps/traccar-source/server` |
 |---|---|
 | Update to the latest Traccar code | `sudo ./setup.sh` |
 | Build a fixed version instead | set `TRACCAR_REF=v6.18.1` (or a commit) in `.env`, then `sudo ./setup.sh` |

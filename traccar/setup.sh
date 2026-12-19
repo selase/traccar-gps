@@ -67,7 +67,7 @@ cat <<EOF
        TRACCAR_API_URL=https://${TRACCAR_DOMAIN}
        TRACCAR_API_TOKEN=${TRACCAR_API_TOKEN}
        TRACKING_DEVICE_HOST=${TRACCAR_DOMAIN}
-     Keep them private. To see them again later: cat /opt/traccar/.env
+     Keep them private. To see them again later: cat $(pwd)/.env
   2. In the school system, open Tracking > GPS server access and add your own address.
   3. Open https://${TRACCAR_DOMAIN} and create the administrator account (the first sign-up becomes the
      administrator; the school system switches sign-up off afterwards).

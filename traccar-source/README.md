@@ -1,13 +1,13 @@
 # Traccar from source (experiment)
 
 Builds Traccar from its latest code on GitHub and runs it without Docker.
-This is separate from [`deploy/traccar`](../traccar/README.md), which runs the official Docker image. Try it locally first.
+This is separate from [`traccar/`](../traccar/README.md), which runs the official Docker image. Try it locally first.
 To put a from-source build on a server, use [`server/`](server/README.md).
 
 ## Run it
 
 ```bash
-cd deploy/traccar-source
+cd traccar-source
 ./setup.sh        # get the code, build it (downloads Java 21 into work/jdk if missing)
 ./setup.sh run    # start it; Ctrl+C stops it
 ```

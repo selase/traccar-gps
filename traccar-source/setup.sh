@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # EXPERIMENT: build and run Traccar from its latest source code, without Docker.
-# Separate from deploy/traccar (which runs the official Docker image). Local use first.
+# Separate from traccar/ (which runs the official Docker image). Local use first.
 #
 #   ./setup.sh          get the latest code, build it, put it together in work/traccar
 #   ./setup.sh run      start it (Ctrl+C stops it)
