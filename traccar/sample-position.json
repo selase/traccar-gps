@@ -1,0 +1,19 @@
+{
+  "position": {
+    "id": 1,
+    "deviceId": 1,
+    "protocol": "teltonika",
+    "serverTime": "2026-11-10T08:15:31.000+00:00",
+    "deviceTime": "2026-11-10T08:15:30.000+00:00",
+    "fixTime": "2026-11-10T08:15:30.000+00:00",
+    "valid": true,
+    "latitude": 5.6037,
+    "longitude": -0.1870,
+    "altitude": 61.0,
+    "speed": 21.6,
+    "course": 90.0,
+    "accuracy": 0.0,
+    "attributes": { "ignition": true, "sat": 11, "hdop": 0.8, "motion": true }
+  },
+  "device": { "id": 1, "name": "GR 1234-24", "uniqueId": "356307042441013" }
+}

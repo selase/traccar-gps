@@ -1,0 +1,27 @@
+# The GPS server's web address. Caddy gets and renews the HTTPS certificate by itself.
+{$TRACCAR_DOMAIN} {
+	encode gzip
+
+	# Phones (Traccar Client app) send positions to https://<this address>/track. Traccar's phone port, 5055,
+	# is not open to the internet.
+	handle_path /track* {
+		reverse_proxy traccar:5055
+	}
+
+	# The school system adds and removes devices through Traccar's API with the service account token.
+	@schoolSystem header Authorization "Bearer {$TRACCAR_API_TOKEN}"
+	handle @schoolSystem {
+		reverse_proxy traccar:8082
+	}
+
+	# Traccar's own page: only for addresses a school lists under "GPS server access" in the school system.
+	handle {
+		forward_auth {$APP_URL} {
+			uri /api/tracking/traccar-access
+			header_up Host {upstream_hostport}
+			header_up X-Tracking-Gate {$TRACCAR_WEBHOOK_TOKEN}
+			header_up X-Tracking-Visitor {remote_host}
+		}
+		reverse_proxy traccar:8082
+	}
+}

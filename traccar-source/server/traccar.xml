@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+<properties>
+
+    <!--
+        Secrets are not kept in this file. docker-compose.yml passes them in from .env as environment variables
+        (DATABASE_PASSWORD, FORWARD_URL, FORWARD_HEADER, WEB_SERVICE_ACCOUNT_TOKEN).
+    -->
+    <entry key='config.useEnvironmentVariables'>true</entry>
+
+    <!-- Traccar's own database (separate from the school system's database) -->
+    <entry key='database.driver'>org.postgresql.Driver</entry>
+    <entry key='database.url'>jdbc:postgresql://traccar-db:5432/traccar</entry>
+    <entry key='database.user'>traccar</entry>
+
+    <!-- Only the protocols we use: phones (osmand 5055), H02 5013, GT06 5023, Teltonika 5027, watch 5093 -->
+    <entry key='protocols.enable'>osmand,h02,gt06,teltonika,watch</entry>
+
+    <!-- Forward every decoded position to the school system as JSON (switched on by FORWARD_URL) -->
+    <entry key='forward.type'>json</entry>
+    <!-- Keep positions and retry if the school system is briefly down -->
+    <entry key='forward.retry.enable'>true</entry>
+    <entry key='forward.retry.limit'>10000</entry>
+
+</properties>

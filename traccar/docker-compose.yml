@@ -1,0 +1,70 @@
+# Traccar GPS server for the school's vehicle tracking.
+# Start it with ./setup.sh (first time) or: docker compose up -d
+#
+# What is open to the internet:
+#   80, 443                 HTTPS through Caddy: phones at /track, the school system's API calls, and the admin
+#                           page for addresses a school lists
+#   5013, 5023, 5027, 5093  GPS trackers (H02, Concox/GT06, Teltonika, watch)
+# Traccar's admin page (8082) and phone port (5055) are never published: only Caddy reaches them.
+services:
+  traccar-db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: traccar
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:?Set TRACCAR_DB_PASSWORD in .env}
+    volumes:
+      - traccar-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traccar -d traccar"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  traccar:
+    image: traccar/traccar:${TRACCAR_VERSION:-6.17.0}
+    restart: unless-stopped
+    depends_on:
+      traccar-db:
+        condition: service_healthy
+    environment:
+      DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD}
+      FORWARD_URL: ${APP_URL:?Set APP_URL in .env}/api/tracking/traccar
+      FORWARD_HEADER: "Authorization: Bearer ${TRACCAR_WEBHOOK_TOKEN:?Set TRACCAR_WEBHOOK_TOKEN in .env}"
+      # The school system's key to Traccar's API (TRACCAR_API_TOKEN in its settings too).
+      WEB_SERVICE_ACCOUNT_TOKEN: ${TRACCAR_API_TOKEN:?Set TRACCAR_API_TOKEN in .env}
+    ports:
+      - "5013:5013"   # H02
+      - "5023:5023"   # GT06 / Concox
+      - "5027:5027"   # Teltonika (FMB / FMC series)
+      - "5093:5093"   # Watch trackers
+      # Another tracker brand? Add its port: https://www.traccar.org/devices/
+    volumes:
+      - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - traccar-logs:/opt/traccar/logs
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - traccar
+    environment:
+      TRACCAR_DOMAIN: ${TRACCAR_DOMAIN:?Set TRACCAR_DOMAIN in .env}
+      APP_URL: ${APP_URL}
+      TRACCAR_WEBHOOK_TOKEN: ${TRACCAR_WEBHOOK_TOKEN}
+      TRACCAR_API_TOKEN: ${TRACCAR_API_TOKEN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  traccar-db:
+  traccar-logs:
+  caddy-data:
+  caddy-config:

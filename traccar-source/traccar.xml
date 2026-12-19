@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+<properties>
+
+    <!-- Template: setup.sh fills the {{…}} values from .env into work/traccar/conf/traccar.xml. -->
+
+    <!-- Local experiment: Traccar's own database is a file in work/traccar/data (no Postgres needed). -->
+    <entry key='database.driver'>org.h2.Driver</entry>
+    <entry key='database.url'>jdbc:h2:./data/database</entry>
+    <entry key='database.user'>sa</entry>
+    <entry key='database.password'></entry>
+
+    <!-- Web page and API -->
+    <entry key='web.port'>{{WEB_PORT}}</entry>
+    <entry key='web.serviceAccountToken'>{{TRACCAR_API_TOKEN}}</entry>
+
+    <!-- Only the protocols we use: phones (osmand 5055), H02 5013, GT06 5023, Teltonika 5027, watch 5093 -->
+    <entry key='protocols.enable'>osmand,h02,gt06,teltonika,watch</entry>
+
+    <!-- Forward every position to the school system (switched on by forward.url) -->
+    <entry key='forward.type'>json</entry>
+    <entry key='forward.url'>{{APP_URL}}/api/tracking/traccar</entry>
+    <entry key='forward.header'>Authorization: Bearer {{TRACCAR_WEBHOOK_TOKEN}}</entry>
+    <entry key='forward.retry.enable'>true</entry>
+    <entry key='forward.retry.limit'>10000</entry>
+
+    <entry key='logger.console'>true</entry>
+
+</properties>

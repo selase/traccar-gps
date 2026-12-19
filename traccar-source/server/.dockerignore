@@ -1,0 +1,10 @@
+# Only the fetched source goes into the build.
+*
+!Dockerfile
+!src/server
+!src/web
+src/*/.git
+src/server/target
+src/server/.gradle
+src/web/node_modules
+src/web/build
