@@ -8,17 +8,17 @@ Phones ───┼─▶ GPS server (this repo) ─▶ Traccar
           │   Caddy · Traccar · Postgres     └─◀ API ──────── school system adds/removes devices
 ```
 
-| Folder | What it is | Use for |
-|---|---|---|
-| [`traccar/`](traccar/README.md) | Runs the **official Traccar Docker image** (pinned version) | **Production.** This guide |
-| [`traccar-source/server/`](traccar-source/server/README.md) | Builds Traccar from its latest source code on the server | Trying newer Traccar code |
-| [`traccar-source/`](traccar-source/README.md) | Builds and runs Traccar from source on your computer, without Docker | Local experiments |
+| Folder                                                       | What it is                                                           | Use for                          |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------- |
+| [`traccar/`](traccar/README.md)                             | Runs the **official Traccar Docker image** (pinned version)    | **Production.** This guide |
+| [`traccar-source/server/`](traccar-source/server/README.md) | Builds Traccar from its latest source code on the server             | Trying newer Traccar code        |
+| [`traccar-source/`](traccar-source/README.md)               | Builds and runs Traccar from source on your computer, without Docker | Local experiments                |
 
 Use one kit per server: both open the same ports.
 
 ---
 
-## Deploy with the Docker image
+## Deploy
 
 ### What you need
 
@@ -31,16 +31,16 @@ Use one kit per server: both open the same ports.
 
 In the provider's firewall (AWS security group or Lightsail networking), add these inbound rules and nothing else:
 
-| Port | Protocol | Source | Serves |
-|---|---|---|---|
-| 22 | TCP | Your IP only (`x.x.x.x/32`) | SSH, to manage the server |
-| 80 | TCP | Anywhere (`0.0.0.0/0`) | HTTPS certificate issuing and renewal; redirects to 443 |
-| 443 | TCP | Anywhere (`0.0.0.0/0`) | Phones (`/track`), the app's API calls, and the Traccar admin page (only addresses listed in the app) |
-| 443 | UDP | Anywhere (`0.0.0.0/0`) | Optional: HTTP/3 for the same traffic |
-| 5013 | TCP | Anywhere (`0.0.0.0/0`) | H02 trackers |
-| 5023 | TCP | Anywhere (`0.0.0.0/0`) | GT06 / Concox trackers |
-| 5027 | TCP | Anywhere (`0.0.0.0/0`) | Teltonika trackers |
-| 5093 | TCP | Anywhere (`0.0.0.0/0`) | Watch trackers |
+| Port | Protocol | Source                        | Serves                                                                                                  |
+| ---- | -------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 22   | TCP      | Your IP only (`x.x.x.x/32`) | SSH, to manage the server                                                                               |
+| 80   | TCP      | Anywhere (`0.0.0.0/0`)      | HTTPS certificate issuing and renewal; redirects to 443                                                 |
+| 443  | TCP      | Anywhere (`0.0.0.0/0`)      | Phones (`/track`), the app's API calls, and the Traccar admin page (only addresses listed in the app) |
+| 443  | UDP      | Anywhere (`0.0.0.0/0`)      | Optional: HTTP/3 for the same traffic                                                                   |
+| 5013 | TCP      | Anywhere (`0.0.0.0/0`)      | H02 trackers                                                                                            |
+| 5023 | TCP      | Anywhere (`0.0.0.0/0`)      | GT06 / Concox trackers                                                                                  |
+| 5027 | TCP      | Anywhere (`0.0.0.0/0`)      | Teltonika trackers                                                                                      |
+| 5093 | TCP      | Anywhere (`0.0.0.0/0`)      | Watch trackers                                                                                          |
 
 Trackers and phones use mobile data and their addresses change, so their ports must be open to anywhere. Leave out any tracker port you don't use.
 
@@ -65,6 +65,7 @@ sudo git clone https://github.com/selase/traccar-gps.git /opt/traccar-gps
 ```
 
 If the repo is private, use a read-only deploy key:
+
 1. On the server: `sudo ssh-keygen -t ed25519 -f /root/.ssh/traccar_gps -N ""`, then `sudo cat /root/.ssh/traccar_gps.pub`.
 2. GitHub → this repo → Settings → Deploy keys → add that key (read-only).
 3. Clone with:
@@ -81,10 +82,12 @@ sudo ./setup.sh
 ```
 
 When asked, enter:
+
 - the GPS server's address: `gps.yourdomain.com`
 - the app's address: `https://yourdomain.com`
 
 The script:
+
 1. installs Docker if it's missing;
 2. creates `.env` with the addresses, new random tokens and a database password;
 3. opens the ports above in `ufw`, if `ufw` is on;
@@ -102,6 +105,7 @@ The script:
    TRACCAR_API_TOKEN=<printed>
    TRACKING_DEVICE_HOST=gps.yourdomain.com
    ```
+
    To see them again: `sudo cat /opt/traccar-gps/traccar/.env`. Keep them private.
 2. Redeploy the app.
 3. In the app's environment, check that the scheduler and a queue worker are on.
@@ -115,13 +119,13 @@ The script:
 
 In the app, open **Tracking → Tracked assets**, add an asset, then choose **Connect phone** or **Connect tracker** and follow the steps shown.
 
-| Device | Server | Port |
-|---|---|---|
+| Device                     | Server                               | Port                  |
+| -------------------------- | ------------------------------------ | --------------------- |
 | Phone (Traccar Client app) | `https://gps.yourdomain.com/track` | (part of the address) |
-| H02 tracker | `gps.yourdomain.com` | `5013` |
-| GT06 / Concox tracker | `gps.yourdomain.com` | `5023` |
-| Teltonika tracker | `gps.yourdomain.com` | `5027` |
-| Watch tracker | `gps.yourdomain.com` | `5093` |
+| H02 tracker                | `gps.yourdomain.com`               | `5013`              |
+| GT06 / Concox tracker      | `gps.yourdomain.com`               | `5023`              |
+| Teltonika tracker          | `gps.yourdomain.com`               | `5027`              |
+| Watch tracker              | `gps.yourdomain.com`               | `5093`              |
 
 ### 8. Check it works
 
@@ -136,13 +140,13 @@ In the app, open **Tracking → Tracked assets**, add an asset, then choose **Co
 
 Run these in `/opt/traccar-gps/traccar`:
 
-| To | Run |
-|---|---|
-| See what's running | `sudo docker compose ps` |
-| Read Traccar's log | `sudo docker compose logs -f traccar` |
-| Restart | `sudo docker compose restart` |
-| Stop | `sudo docker compose down` (data is kept) |
-| Apply a changed `.env` | `sudo docker compose up -d` |
+| To                         | Run                                                      |
+| -------------------------- | -------------------------------------------------------- |
+| See what's running         | `sudo docker compose ps`                               |
+| Read Traccar's log         | `sudo docker compose logs -f traccar`                  |
+| Restart                    | `sudo docker compose restart`                          |
+| Stop                       | `sudo docker compose down` (data is kept)              |
+| Apply a changed `.env`   | `sudo docker compose up -d`                            |
 | Get changes from this repo | `sudo git -C /opt/traccar-gps pull && sudo ./setup.sh` |
 
 ### Update Traccar
@@ -182,11 +186,10 @@ gunzip -c ~/traccar-DATE.sql.gz | sudo docker compose exec -T traccar-db psql -U
 - **Keep the app up.** If the app is down when Traccar forwards a position, Traccar's retry can fail for phones and that point never reaches the app (a gap on the map). Traccar still keeps it in its own database.
 - **Another tracker brand?** Add its port under `traccar` in `docker-compose.yml`, open it in the firewall, then run `sudo docker compose up -d`. Each brand's port is listed at https://www.traccar.org/devices/.
 - **Not working?**
-
-  | Symptom | Look at |
-  |---|---|
-  | No HTTPS certificate | DNS points at the server, ports 80/443 are open, `docker compose logs caddy` |
-  | Asset stays offline | Tracker port open, right server and port set in the tracker, `docker compose logs traccar` |
-  | Positions in Traccar but not in the app | `TRACCAR_WEBHOOK_TOKEN` is the same on both sides; the app's log |
-  | App can't add devices | `TRACCAR_API_URL` and `TRACCAR_API_TOKEN` in the app's settings |
-  | Admin page refuses you | Your current IP is listed under **Tracking → GPS server access** |
+  | Symptom                                 | Look at                                                                                      |
+  | --------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | No HTTPS certificate                    | DNS points at the server, ports 80/443 are open, `docker compose logs caddy`               |
+  | Asset stays offline                     | Tracker port open, right server and port set in the tracker, `docker compose logs traccar` |
+  | Positions in Traccar but not in the app | `TRACCAR_WEBHOOK_TOKEN` is the same on both sides; the app's log                           |
+  | App can't add devices                   | `TRACCAR_API_URL` and `TRACCAR_API_TOKEN` in the app's settings                          |
+  | Admin page refuses you                  | Your current IP is listed under **Tracking → GPS server access**                      |
