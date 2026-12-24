@@ -1,9 +1,9 @@
-# Traccar GPS server for the school's vehicle tracking.
+# Traccar GPS server for the shared tracking service.
 # Start it with ./setup.sh (first time) or: docker compose up -d
 #
 # What is open to the internet:
-#   80, 443                 HTTPS through Caddy: phones at /track, the school system's API calls, and the admin
-#                           page for addresses a school lists
+#   80, 443                 HTTPS through Caddy: phones at /track, the tracking service's API calls, and the admin
+#                           page for the addresses in the service's TRACCAR_ADMIN_ALLOWED_IPS
 #   5013, 5023, 5027, 5093  GPS trackers (H02, Concox/GT06, Teltonika, watch)
 # Traccar's admin page (8082) and phone port (5055) are never published: only Caddy reaches them.
 services:
@@ -30,9 +30,10 @@ services:
         condition: service_healthy
     environment:
       DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD}
-      FORWARD_URL: ${APP_URL:?Set APP_URL in .env}/api/tracking/traccar
+      # The tracking service's intake (ingest/traccar on the service).
+      FORWARD_URL: ${APP_URL:?Set APP_URL in .env}/ingest/traccar
       FORWARD_HEADER: "Authorization: Bearer ${TRACCAR_WEBHOOK_TOKEN:?Set TRACCAR_WEBHOOK_TOKEN in .env}"
-      # The school system's key to Traccar's API (TRACCAR_API_TOKEN in its settings too).
+      # The tracking service's key to Traccar's API (TRACCAR_API_TOKEN in its settings too).
       WEB_SERVICE_ACCOUNT_TOKEN: ${TRACCAR_API_TOKEN:?Set TRACCAR_API_TOKEN in .env}
     ports:
       - "5013:5013"   # H02
@@ -52,7 +53,7 @@ services:
     environment:
       TRACCAR_DOMAIN: ${TRACCAR_DOMAIN:?Set TRACCAR_DOMAIN in .env}
       APP_URL: ${APP_URL}
-      TRACCAR_WEBHOOK_TOKEN: ${TRACCAR_WEBHOOK_TOKEN}
+      TRACCAR_ADMIN_GATE_TOKEN: ${TRACCAR_ADMIN_GATE_TOKEN:?Set TRACCAR_ADMIN_GATE_TOKEN in .env (run setup.sh)}
       TRACCAR_API_TOKEN: ${TRACCAR_API_TOKEN}
     ports:
       - "80:80"

@@ -20,19 +20,26 @@ docker compose version >/dev/null 2>&1 || fail "Docker Compose is missing. Insta
 if [ ! -f .env ]; then
     say "First-time settings"
     read -rp "Web address for the Traccar admin page (e.g. gps.yourschool.com): " domain
-    read -rp "Public address of the school system (e.g. https://app.yourschool.com): " app_url
+    read -rp "Public address of the tracking service (e.g. https://tracking.example.com): " app_url
     app_url="${app_url%/}"
     [ -n "$domain" ] || fail "The Traccar address is required."
-    case "$app_url" in https://*) ;; *) fail "The school system address must start with https://" ;; esac
+    case "$app_url" in https://*) ;; *) fail "The tracking service address must start with https://" ;; esac
 
     sed -e "s|^TRACCAR_DOMAIN=.*|TRACCAR_DOMAIN=${domain}|" \
         -e "s|^APP_URL=.*|APP_URL=${app_url}|" \
         -e "s|^TRACCAR_WEBHOOK_TOKEN=.*|TRACCAR_WEBHOOK_TOKEN=$(openssl rand -hex 32)|" \
         -e "s|^TRACCAR_API_TOKEN=.*|TRACCAR_API_TOKEN=$(openssl rand -hex 32)|" \
+        -e "s|^TRACCAR_ADMIN_GATE_TOKEN=.*|TRACCAR_ADMIN_GATE_TOKEN=$(openssl rand -hex 32)|" \
         -e "s|^TRACCAR_DB_PASSWORD=.*|TRACCAR_DB_PASSWORD=$(openssl rand -hex 24)|" \
         .env.example > .env
     chmod 600 .env
     echo "Saved to .env (private: it holds the passwords)."
+fi
+# An .env made before the admin gate had its own secret: add one.
+if ! grep -q '^TRACCAR_ADMIN_GATE_TOKEN=.' .env; then
+    sed -i.bak '/^TRACCAR_ADMIN_GATE_TOKEN=/d' .env && rm -f .env.bak
+    echo "TRACCAR_ADMIN_GATE_TOKEN=$(openssl rand -hex 32)" >> .env
+    echo "Added TRACCAR_ADMIN_GATE_TOKEN to .env."
 fi
 set -a; . ./.env; set +a
 
@@ -47,29 +54,30 @@ fi
 say "Starting Traccar"
 docker compose up -d
 
-# 5. Can Traccar's positions reach the school system? A request without the token
+# 5. Can Traccar's positions reach the tracking service? A request without the token
 #    must be refused with 401: that proves the address and route are right, and stores nothing.
-say "Checking the school system"
-code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 -X POST "${APP_URL}/api/tracking/traccar" \
+say "Checking the tracking service"
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 -X POST "${APP_URL}/ingest/traccar" \
     -H 'Content-Type: application/json' -d '{}' || true)
 case "$code" in
-    401) echo "OK: the school system answers at ${APP_URL}/api/tracking/traccar" ;;
-    404) echo "WARNING: ${APP_URL} answers, but has no tracking route yet. Deploy the tracking code there." ;;
-    5??) echo "WARNING: ${APP_URL} answers with an error (${code}). Check the school system's log." ;;
-    *)   echo "WARNING: could not reach ${APP_URL}/api/tracking/traccar (answer: ${code:-none}). Check the address." ;;
+    401) echo "OK: the tracking service answers at ${APP_URL}/ingest/traccar" ;;
+    404) echo "WARNING: ${APP_URL} answers, but has no intake route. Is it the tracking service's address?" ;;
+    5??) echo "WARNING: ${APP_URL} answers with an error (${code}). Check the tracking service's log." ;;
+    *)   echo "WARNING: could not reach ${APP_URL}/ingest/traccar (answer: ${code:-none}). Check the address." ;;
 esac
 
 say "Done. Next steps:"
 cat <<EOF
-  1. Put these in the school system's environment settings (Laravel Cloud: Environment > Settings), then redeploy:
+  1. Put these in the tracking service's environment settings (Laravel Cloud: Environment > Settings), then redeploy:
        TRACCAR_WEBHOOK_TOKEN=${TRACCAR_WEBHOOK_TOKEN}
-       TRACCAR_WEBHOOK_PRIVATE_ONLY=false
        TRACCAR_API_URL=https://${TRACCAR_DOMAIN}
        TRACCAR_API_TOKEN=${TRACCAR_API_TOKEN}
+       TRACCAR_ADMIN_GATE_TOKEN=${TRACCAR_ADMIN_GATE_TOKEN}
+       TRACCAR_ADMIN_ALLOWED_IPS=<your own address, comma-separated>
        TRACKING_DEVICE_HOST=${TRACCAR_DOMAIN}
      Keep them private. To see them again later: cat $(pwd)/.env
-  2. In the school system, open Tracking > GPS server access and add your own address.
-  3. Open https://${TRACCAR_DOMAIN} and create the administrator account (the first sign-up becomes the
-     administrator; the school system switches sign-up off afterwards).
-  4. Connect phones and trackers from Tracking > Tracked assets: the app shows each one's set-up steps.
+  2. Open https://${TRACCAR_DOMAIN} from an allowed address and create the administrator account (the first
+     sign-up becomes the administrator), then switch sign-up off in Traccar's server settings.
+  3. Connect phones and trackers from the apps that use the tracking service (or its API): each device gets its
+     set-up steps there.
 EOF

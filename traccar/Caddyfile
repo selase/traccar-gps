@@ -8,18 +8,18 @@
 		reverse_proxy traccar:5055
 	}
 
-	# The school system adds and removes devices through Traccar's API with the service account token.
-	@schoolSystem header Authorization "Bearer {$TRACCAR_API_TOKEN}"
-	handle @schoolSystem {
+	# The tracking service adds and removes devices through Traccar's API with the service account token.
+	@trackingService header Authorization "Bearer {$TRACCAR_API_TOKEN}"
+	handle @trackingService {
 		reverse_proxy traccar:8082
 	}
 
-	# Traccar's own page: only for addresses a school lists under "GPS server access" in the school system.
+	# Traccar's own page: only for team admins authorized by the tracking service.
 	handle {
 		forward_auth {$APP_URL} {
 			uri /api/tracking/traccar-access
 			header_up Host {upstream_hostport}
-			header_up X-Tracking-Gate {$TRACCAR_WEBHOOK_TOKEN}
+			header_up X-Tracking-Gate {$TRACCAR_ADMIN_GATE_TOKEN}
 			header_up X-Tracking-Visitor {remote_host}
 		}
 		reverse_proxy traccar:8082

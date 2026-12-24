@@ -8,15 +8,19 @@
     -->
     <entry key='config.useEnvironmentVariables'>true</entry>
 
-    <!-- Traccar's own database (separate from the school system's database) -->
+    <!-- Traccar's own database (separate from the tracking service's database) -->
     <entry key='database.driver'>org.postgresql.Driver</entry>
     <entry key='database.url'>jdbc:postgresql://traccar-db:5432/traccar</entry>
     <entry key='database.user'>traccar</entry>
 
-    <!-- Forward every decoded position to the school system as JSON -->
+    <!-- Only accept registered devices; enable only configured protocols -->
+    <entry key='database.registerUnknown'>false</entry>
+    <entry key='protocols.enable'>osmand,h02,gt06,teltonika,watch</entry>
+
+    <!-- Forward every decoded position to the tracking service as JSON -->
     <entry key='forward.enable'>true</entry>
     <entry key='forward.type'>json</entry>
-    <!-- Keep positions and retry if the school system is briefly down -->
+    <!-- Keep positions and retry if the tracking service is briefly down -->
     <entry key='forward.retry.enable'>true</entry>
     <entry key='forward.retry.limit'>10000</entry>
 

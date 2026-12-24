@@ -1,6 +1,6 @@
 # Tracking service: design
 
-Status: draft for approval · 2026-12-22
+Status: draft for approval · 2026-12-22 (Antigravity marked it approved; not yet approved by the owner)
 
 ## 1. Why
 
@@ -22,12 +22,11 @@ We will support both hardware trackers and phones. The tracker models aren't cho
 - Hardware trackers and phones, with tracker models added later through configuration rather than code.
 - Data from one application, and from one client, is never visible to another.
 - No position is lost when the service or an application is briefly down.
-- The school app moves onto the service without losing its existing history.
+- The school app moves cleanly onto the service (`twoxcube` is currently in testing with no real vehicles in production yet, so no live cutover is needed).
 
 **Non-goals (for now)**
 
-- Maps and reports for end users. Each application draws its own (section 9).
-- Billing clients for tracking.
+- Custom app-specific UI and billing. Consuming applications draw their own maps and reports; the service provides only a simple Client Portal (live map, devices, trips, exports) for standalone customers without their own app.
 - Geofences, alerts and remote engine stop. The design leaves room for them.
 - Replacing Traccar.
 
@@ -73,7 +72,7 @@ Phones (HTTPS) ─┼─▶  Traccar server  ────▶│    Tracking serv
 | Part | Runs on | Job |
 |---|---|---|
 | Traccar server (this repo, `traccar/`) | One small AWS server (start at 1 CPU, 2 GB), Docker | Receives tracker and phone data, decodes it, forwards it to the service, and keeps a short safety copy |
-| Tracking service (new repo) | Laravel Cloud | Records of apps, clients and devices; positions, trips and mileage; per-client rules; exports and deletion; webhooks and API; your team's admin console |
+| Tracking service (new repo) | Laravel Cloud | Records of apps, clients and devices; positions, trips and mileage; per-client rules; exports and deletion; webhooks and API; Client Portal for standalone customers; your team's admin console |
 | Applications | Wherever they run | Their own users, screens and maps. They hold only each vehicle's latest position. |
 
 ## 6. Building blocks
@@ -92,7 +91,8 @@ Phones (HTTPS) ─┼─▶  Traccar server  ────▶│    Tracking serv
 Terms:
 
 - **Application**: a system that uses the service, such as the school app. It is the kit's **tenant**, with its own API keys and webhook endpoints.
-- **Client**: an application's customer, such as one school. Each client has its own settings. Clients don't sign in to the service.
+- **Client**: an application's customer, such as one school. Each client has its own settings. Consuming apps handle their own clients' logins.
+- **Standalone client**: a customer without their own application. Modeled as a **tenant** with portal login enabled, using the starter kit's `User` accounts and `TenantScope` isolation.
 - **Device**: one tracker or phone.
 
 Main tables (all tenant-scoped except where noted):
@@ -100,7 +100,7 @@ Main tables (all tenant-scoped except where noted):
 | Table | Key columns | Notes |
 |---|---|---|
 | `clients` | `id`, `tenant_id`, `external_ref` (the application's own id), `name`, `timezone` | Unique on (`tenant_id`, `external_ref`) |
-| `client_settings` | `client_id`, `update_mode` (`live` / `interval`), `update_interval_minutes`, `export_frequency` (`off` / `daily` / `monthly`), `export_delivery` (`link`; `s3` and `sftp` later), `keep_positions_days`, `delete_after_export`, `keep_summaries` | Defaults: live, no export, positions kept for 365 days, summaries kept |
+| `client_settings` | `client_id`, `update_mode` (`live` / `interval`), `update_interval_minutes`, `export_frequency` (`off` / `daily` / `monthly`), `export_delivery` (`link` / `s3` / `sftp`), `export_destination` (encrypted jsonb for S3 config later), `keep_positions_days`, `delete_after_export`, `keep_summaries` | Defaults: live, `link` delivery, no export, positions kept for 365 days, summaries kept |
 | `devices` | `id`, `tenant_id`, `client_id`, `unique_id` (IMEI or phone id; **unique across the whole service**), `kind` (`tracker` / `phone`), `protocol` (`gt06`, `teltonika` and so on, or null for phones), `asset_ref`, `label`, `traccar_device_id`, `is_active`, latest-position columns, movement and trip state columns | `asset_ref` is the application's id for the vehicle, so history survives a device swap |
 | `positions` | as in `twoxcube` (`fix_time`, `server_time`, coordinates, speed, heading, satellites, hdop, accuracy, ignition, odometer, distance, validity, `attributes` jsonb) plus `client_id` and `asset_ref` | Unique on (`device_id`, `fix_time`). BRIN index on `fix_time`. Monthly partitions when volume calls for it. |
 | `trips`, `daily_stats` | as in `twoxcube`, with `client_id` and `asset_ref` in place of lesson and branch columns | |
@@ -150,6 +150,7 @@ The client's update speed applies only to delivery. Positions are always receive
   - Live batches are not retried once a newer batch has replaced them, because a newer position supersedes an old one.
 - **Online status:** "offline" depends on the client's speed: three missed intervals, or 10 minutes for live clients. Every payload includes `fix_time`, so applications can show "Updated 8 seconds ago".
 - **Pulling instead of pushing:** applications can also call the API (8.6) instead of, or as well as, receiving webhooks.
+- **Client Portal live updates:** for signed-in standalone clients, live positions also broadcast over the starter kit's Reverb WebSockets (`tracking.tenant.{id}`) to update their portal map.
 
 ### 8.4 Recovering missed positions
 
@@ -161,7 +162,7 @@ Recovered points are stored and counted in daily stats and history. Like any lat
 
 For each client with exports switched on, in the client's timezone (daily at 02:00 or monthly on the 1st):
 
-1. Build the export for the previous period: `positions.csv`, `trips.csv` and `daily_stats.csv`, with ISO 8601 UTC times, zipped. Store it in private object storage.
+1. Build the export for the previous period: `positions.csv`, `trips.csv` and `daily_stats.csv`, with ISO 8601 UTC times, zipped. Store it in private object storage (with the exporter interface and `export_destination` column ready for direct S3 delivery later).
 2. Send `export.ready` with a download link that expires after 7 days. The application shows or forwards it to the client.
 3. The export counts as **confirmed** when the application calls `POST /v1/exports/{id}/confirm`, or after the first successful download.
 4. If the client chose `delete_after_export`, delete the period's detailed positions **3 days after confirmation**. Delete trips and daily stats too, unless `keep_summaries` is on.
@@ -199,20 +200,28 @@ The starter kit's Inertia and React console shows:
 
 The Traccar admin page stays behind its IP gate. The Caddyfile's `forward_auth` moves from `twoxcube` to the service.
 
+### 8.8 Client Portal (standalone customers)
+
+For customers who don't have their own application, the starter kit's Inertia/React login and `TenantScope` power a simple Client Portal where signed-in users can:
+
+- view a live map (updated via Reverb, showing "updated N seconds ago") and trip/mileage history;
+- add or remove their own devices and view setup instructions;
+- manage their update speed and retention settings, and download CSV exports.
+
 ## 9. Maps and the school app
 
 **Maps:**
 
 - Applications draw their own maps from webhooks and the API.
 - They keep only each vehicle's latest position and fetch history when it's needed, so deleting a client's data leaves no copies behind.
-- An embeddable map from the service is deferred until a second application needs one.
+- Standalone customers without their own app use the service's Client Portal map (8.8).
 
 **Changes to the school app:**
 
 - Replace `TraccarClient` and `TraccarWebhookController` with a client for the service, plus a webhook receiver that checks signatures.
 - Keep its map, Reverb channels (`fleet.{tenant}.{branch}`), permissions and screens.
 - Link trips to lessons and instructors when `trip.ended` arrives, using its existing `LessonResolver`.
-- Move `positions`, `trips` and `daily_vehicle_stats` history to the service through a one-off import that keeps the same `unique_id` and `fix_time` values. Then show history from the service API.
+- Switch cleanly to the service (no live production vehicles yet, so no live cutover or production history migration is required; a one-off import remains optional if test data is ever needed). Show history from the service API.
 - Remove `tracking:prune-positions` and `tracking:secure-traccar`; the service takes over both jobs.
 
 ## 10. Traccar server changes (this repo)
@@ -237,7 +246,7 @@ The Traccar admin page stays behind its IP gate. The Caddyfile's `forward_auth` 
 
 - Pest tests for every API endpoint, the intake answers, webhook signing and retries, isolation between applications and between clients, export-then-delete including the "never delete unconfirmed" rule, retention, and catch-up.
 - Port `twoxcube`'s tracking tests for trips and mileage with them.
-- **Load test** on the planned Laravel Cloud size, at the expected peak plus headroom (for example 500 vehicles every 10 seconds, about 50 positions per second), together with webhook delivery.
+- **Load test** on the planned Laravel Cloud size, at the expected peak plus headroom (expecting 10–50 vehicles in year 1, test at 100–200 vehicles every 10 seconds, about 10–20 positions per second), together with webhook delivery.
 - **Field test** with at least one of each chosen tracker model and one Android and one iPhone phone, on real drives. Compare positions, ignition and mileage.
 - **Outage drill:** stop the service for 10 minutes and confirm catch-up fills the gap.
 
@@ -248,15 +257,16 @@ The Traccar admin page stays behind its IP gate. The Caddyfile's `forward_auth` 
 | 1. Foundation | Service created from the starter kit on Postgres; the kit's webhook, export and retention gaps fixed; applications, clients and API keys working; deployed to a Laravel Cloud staging environment |
 | 2. Devices and intake | Device API with Traccar registration; intake; trips, mileage and daily stats ported from `twoxcube`; catch-up; Traccar staging server pointed at the service |
 | 3. Delivery | Live and interval webhooks, events, history API, OpenAPI document |
-| 4. School app on the service | The school app reads from the service; history imported; tested side by side on staging; production switch-over |
+| 4. School app on the service | The school app reads from the service; tested on staging; clean switch-over (no live vehicles to migrate) |
 | 5. Client rules | CSV exports, confirmation, deletion after export, per-client retention, expiring backups |
-| 6. Operations | Admin console, health checks and alerts, Traccar backups and restore drill, load test, field test |
+| 6. Client Portal | Standalone customer login, Reverb live map, device management, trips/stats history, settings, and export downloads |
+| 7. Operations | Admin console, health checks and alerts, Traccar backups and restore drill, load test, field test |
 
 If a client needs export and deletion from day one, stage 5 moves ahead of stage 4. A step-by-step implementation plan follows once this design is approved.
 
 ## 14. Decisions made by Claude (to check)
 
-- Clients don't sign in to the service; applications act for them.
+- Consuming applications' clients don't sign in to the service (apps act for them); standalone customers without their own app sign in to the service's Client Portal as a tenant.
 - Live webhooks are batched about every 2 seconds per application.
 - An export is confirmed by the application, or by the first download; data is deleted 3 days later.
 - Summaries (trips and daily stats) are kept after deletion unless the client opts out.
@@ -268,8 +278,8 @@ If a client needs export and deletion from day one, stage 5 moves ahead of stage
 
 Table and class names, queue names and worker counts, partitioning timing, the exact CSV columns (follow the tables above), the admin console layout within the kit's design system, and the Laravel Cloud instance sizes after the load test.
 
-## 16. Open questions for the owner
+## 16. Resolved questions (2026-12-22)
 
-1. Is `twoxcube`'s tracking already used in production with real vehicles? This decides whether stage 4 needs a careful live switch-over or just a fresh start.
-2. Roughly how many vehicles do you expect in the first year? This sets the load test and the starting server sizes.
-3. Is a download link enough for exports at first, or does any client need delivery to their own storage, such as S3 or SFTP?
+1. **Production vehicles in `twoxcube`:** None yet (`twoxcube` is set up for testing only), so Stage 4 is a clean switch-over without a live cutover or production history migration.
+2. **Expected first-year scale:** Roughly 10 to 50 vehicles. Start with the smallest server sizes and load-test at 100–200 vehicles for headroom.
+3. **Export delivery:** Download links are enough for launch, with schema and interface provisions (`export_delivery` and `export_destination`) ready for S3 delivery.
