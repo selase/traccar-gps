@@ -128,7 +128,7 @@ Database: PostgreSQL (Laravel Cloud Neon in same region as app)
    - Send `export.ready` webhook.
 
 2. **Confirmation & safe deletion**
-   - `GET /v1/clients/{ref}/exports` and `POST /v1/exports/{id}/confirm` (also mark confirmed on first successful download).
+   - `GET /v1/clients/{ref}/exports` and `POST /v1/exports/{id}/confirm`. Downloading does not confirm (owner's decision, 2026-12-24).
    - Nightly deletion job:
      - Only delete period positions when `delete_after_export = true` AND `confirmed_at` is at least **3 days** ago (delete trips/daily_stats too unless `keep_summaries = true`).
      - If unconfirmed after 7 days: keep data, emit `export.failed`, alert team. **Hard invariant: never delete unconfirmed data.**

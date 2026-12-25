@@ -159,7 +159,7 @@ Nothing committed or pushed yet. Antigravity's work is untouched: the twoxcube b
 | S6 | **Fixed.** Hourly runs create every missing finished period after 02:00 local, back to the last export (at most `TRACKING_EXPORTS_CATCH_UP_DAYS`). Hibernation must still be off for the service. |
 | S7 | **Fixed.** With exports on, pruning never passes the end of the latest confirmed export. |
 | S8 | Open (low). Live snapshot batches still use the cache list; point delivery doesn't. |
-| S9 | **Open: your decision.** Should a download still count as confirmation? |
+| S9 | **Fixed (decided 2026-12-24).** Only the app confirms, via `POST /v1/exports/{id}/confirm`; downloads never do. |
 | S10 | **Fixed.** Separate `TRACCAR_ADMIN_GATE_TOKEN` on both sides. |
 | S11 | **Fixed.** The test-URL problem: `APP_URL` pinned to localhost, and the login test no longer hard-codes a domain. |
 | new | **`positions.points` delivery.** A database backlog (`positions.points_sent_at`), sent oldest first, at most 500 per webhook, grouped by client, with SKIP LOCKED. Sent only to endpoints that name the event. Sweep: `tracking:flush-points` every minute. |

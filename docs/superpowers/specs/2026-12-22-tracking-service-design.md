@@ -164,7 +164,7 @@ For each client with exports switched on, in the client's timezone (daily at 02:
 
 1. Build the export for the previous period: `positions.csv`, `trips.csv` and `daily_stats.csv`, with ISO 8601 UTC times, zipped. Store it in private object storage (with the exporter interface and `export_destination` column ready for direct S3 delivery later).
 2. Send `export.ready` with a download link that expires after 7 days. The application shows or forwards it to the client.
-3. The export counts as **confirmed** when the application calls `POST /v1/exports/{id}/confirm`, or after the first successful download.
+3. The export counts as **confirmed** only when the application calls `POST /v1/exports/{id}/confirm`. Downloading does not confirm it: email link scanners and chat previews open links too, and confirmation starts the deletion countdown (owner's decision, 2026-12-24).
 4. If the client chose `delete_after_export`, delete the period's detailed positions **3 days after confirmation**. Delete trips and daily stats too, unless `keep_summaries` is on.
 5. If an export isn't confirmed within 7 days, keep the data, send `export.failed`, and alert your team. **Nothing is deleted without confirmation.**
 6. Delete export files after 30 days.
